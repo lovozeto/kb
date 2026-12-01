@@ -14,7 +14,7 @@ def _here():
     """{name: knowledge dir} of the repo that contains the current directory, if any.
 
     Found by walking up from the current directory, so a repo outside KB_PROJECTS_ROOT still
-    contributes its `.claude/knowledge` when you run kb from inside it.
+    contributes its `knowledge` (or `.claude/knowledge`) when you run kb from inside it.
     """
     found = index.find_here(os.getcwd(), index.find_project_kbs(index.projects_root()))
     return {found[0]: found[1]} if found else {}

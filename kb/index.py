@@ -84,8 +84,33 @@ def today():
     return os.environ.get("KB_TODAY") or date.today().isoformat()
 
 
+def repo_knowledge_dir(repo):
+    """The knowledge dir of a repo folder, or None.
+
+    `<repo>/knowledge/` is the tool-neutral home (read by any agent, not only Claude) and
+    wins when the folder is a git repo; `<repo>/.claude/knowledge/` is the original home and
+    keeps working.
+    """
+    neutral = os.path.join(repo, "knowledge")
+    if os.path.isdir(neutral) and os.path.exists(os.path.join(repo, ".git")):
+        return neutral
+    legacy = os.path.join(repo, ".claude", "knowledge")
+    if os.path.isdir(legacy):
+        return legacy
+    return None
+
+
+def knowledge_repo(kdir):
+    """The repo folder that owns a knowledge dir found by repo_knowledge_dir."""
+    parent = os.path.dirname(os.path.abspath(kdir))
+    if os.path.basename(parent) == ".claude":
+        return os.path.dirname(parent)
+    return parent
+
+
 def find_project_kbs(root, max_depth=4):
-    """{project name: knowledge dir} for every <repo>/.claude/knowledge under root.
+    """{project name: knowledge dir} for every repo under root with a knowledge base:
+    `<repo>/knowledge` (git repos) or `<repo>/.claude/knowledge`.
 
     The name is the repo folder name; when two repos share it, both use their path relative
     to root instead, so they never collide.
@@ -96,15 +121,14 @@ def find_project_kbs(root, max_depth=4):
     found = []
     base_depth = root.rstrip(os.sep).count(os.sep)
     for dirpath, dirnames, _ in os.walk(root):
-        if os.path.basename(dirpath) == ".claude":
-            if "knowledge" in dirnames:
-                found.append((os.path.dirname(dirpath), os.path.join(dirpath, "knowledge")))
-            dirnames[:] = []
-            continue
-        dirnames[:] = [d for d in dirnames if d not in NEVER_DIRS
-                       and (not d.startswith(".") or d == ".claude")]
+        if "knowledge" in dirnames or ".claude" in dirnames:
+            kdir = repo_knowledge_dir(dirpath)
+            if kdir:
+                found.append((dirpath, kdir))
+        dirnames[:] = [d for d in dirnames if d not in NEVER_DIRS and not d.startswith(".")
+                       and d != "knowledge"]
         if dirpath.count(os.sep) - base_depth >= max_depth:
-            dirnames[:] = [d for d in dirnames if d == ".claude"]
+            dirnames[:] = []
     counts = {}
     for repo, _ in found:
         counts[os.path.basename(repo)] = counts.get(os.path.basename(repo), 0) + 1
@@ -122,7 +146,7 @@ def current_project(cwd, projects):
     cwd = os.path.realpath(cwd)
     best = None
     for name, kdir in projects.items():
-        repo = os.path.realpath(os.path.dirname(os.path.dirname(kdir)))
+        repo = os.path.realpath(knowledge_repo(kdir))
         if cwd == repo or cwd.startswith(repo + os.sep):
             if best is None or len(repo) > len(best[1]):
                 best = (name, repo)
@@ -139,8 +163,8 @@ def find_here(cwd, projects):
     here = os.path.realpath(cwd)
     global_root = os.path.realpath(kb_root())
     while True:
-        kdir = os.path.join(here, ".claude", "knowledge")
-        if os.path.isdir(kdir) and here != global_root:
+        kdir = repo_knowledge_dir(here)
+        if kdir and here != global_root:
             name = os.path.basename(here)
             known = projects.get(name)
             if known and os.path.realpath(known) != os.path.realpath(kdir):
