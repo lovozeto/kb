@@ -143,5 +143,43 @@ class FindHereTest(CliTestCase):
         self.assertTrue(hits[0]["ref"].endswith("/elsewhere/alpha:notes#naming"))
 
 
+class NeutralKnowledgeDirTest(CliTestCase):
+    """`<repo>/knowledge/` is a tool-neutral home for a repo KB (any agent, not only Claude)."""
+
+    def _write(self, kdir, word):
+        os.makedirs(kdir, exist_ok=True)
+        with open(os.path.join(kdir, "notes.md"), "w") as f:
+            f.write("## Naming\n<!-- tags: topic=forms -->\n- Call the mascot %s. [team]\n" % word)
+
+    def test_neutral_dir_in_a_git_repo_is_found_from_inside_it(self):
+        repo = os.path.join(self.tmp, "elsewhere", "gamma")
+        os.makedirs(os.path.join(repo, ".git"))
+        os.makedirs(os.path.join(repo, "src"))
+        self._write(os.path.join(repo, "knowledge"), "Numbat")
+        hits = self.kb_json("search", "numbat", cwd=os.path.join(repo, "src"))
+        self.assertEqual(hits[0]["ref"], "gamma:notes#naming")
+        self.assertEqual(self.kb_json("search", "numbat"), [])
+
+    def test_neutral_dir_under_projects_root_is_listed(self):
+        repo = os.path.join(self.projects, "delta")
+        os.makedirs(os.path.join(repo, ".git"))
+        self._write(os.path.join(repo, "knowledge"), "Bilby")
+        hits = self.kb_json("search", "bilby", "--all")
+        self.assertEqual(hits[0]["ref"], "delta:notes#naming")
+
+    def test_neutral_dir_wins_over_the_claude_dir(self):
+        repo = os.path.join(self.tmp, "elsewhere", "epsilon")
+        os.makedirs(os.path.join(repo, ".git"))
+        self._write(os.path.join(repo, "knowledge"), "Dingo")
+        self._write(os.path.join(repo, ".claude", "knowledge"), "Possum")
+        self.assertEqual(len(self.kb_json("search", "dingo", cwd=repo)), 1)
+        self.assertEqual(self.kb_json("search", "possum", cwd=repo), [])
+
+    def test_a_knowledge_folder_outside_a_git_repo_is_not_a_kb(self):
+        folder = os.path.join(self.tmp, "elsewhere", "zeta")
+        self._write(os.path.join(folder, "knowledge"), "Echidna")
+        self.assertEqual(self.kb_json("search", "echidna", cwd=folder), [])
+
+
 if __name__ == "__main__":
     unittest.main()

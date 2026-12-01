@@ -102,7 +102,7 @@ reaches the canonical value.
 | What | Default | Override |
 |---|---|---|
 | Global KB | `~/dev/claude-kb` | `KB_ROOT` |
-| Repo knowledge | `<repo>/.claude/knowledge`: the repo you run `kb` from (found by walking up from the current directory, wherever the repo lives), plus every repo up to 4 folders deep under `~/GitHub` for `--project` and `--all` | `KB_PROJECTS_ROOT` |
+| Repo knowledge | `<repo>/knowledge` (tool-neutral, for any agent; wins in a git repo) or `<repo>/.claude/knowledge`: the repo you run `kb` from (found by walking up from the current directory, wherever the repo lives), plus every repo up to 4 folders deep under `~/GitHub` for `--project` and `--all` | `KB_PROJECTS_ROOT` |
 | Index | OS cache (`~/Library/Caches/kb`, `$XDG_CACHE_HOME/kb`, `%LOCALAPPDATA%\kb`) | `KB_INDEX` |
 | Today's date (for `fresh`/`stale`) | system date | `KB_TODAY` (`YYYY-MM-DD`) |
 
